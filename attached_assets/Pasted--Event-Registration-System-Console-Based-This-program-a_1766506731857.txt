@@ -1,0 +1,717 @@
+"""
+Event Registration System (Console-Based)
+
+This program allows:
+- Admin users to create, edit, and delete events
+- Users to register for events with capacity limits
+- Prevention of duplicate registrations (same email per event)
+- Cancellation using a booking reference
+- Admin viewing and exporting attendees
+- Persistent storage using a JSON file
+
+Notes:
+- This file focuses on the working program.
+- “Coursework-friendly” justification belongs in your report (not in this code file).
+"""
+
+# =========================
+# Imports (standard library)
+# =========================
+import json          # Save/load data as JSON (text-based storage)
+import os            # Check if files/folders exist; create folders
+import re            # Validate email/phone format using patterns
+import uuid          # Generate unique IDs for events and bookings
+import csv           # Export attendee lists to CSV (Excel-friendly)
+from datetime import datetime  # Validate dates and create timestamps
+
+
+# =========================
+# Configuration
+# =========================
+DATA_FILE = "event_data.json"   # Where all events/registrations are stored
+EXPORT_FOLDER = "exports"       # Where CSV export files will be saved
+
+
+# =============================================================================
+# Data storage (load/save)
+# =============================================================================
+
+def create_default_data() -> dict:
+    """
+    Creates the default data structure used by the system.
+
+    Returns:
+        dict: A dictionary with keys:
+              - "events": list of events
+              - "admin": admin credentials (simple coursework-style login)
+    """
+    return {
+        "events": [],
+        "admin": {
+            "username": "admin",
+            "password": "admin123"
+        }
+    }
+
+
+def load_data() -> dict:
+    """
+    Loads the system data from the JSON file.
+
+    Returns:
+        dict: Data dictionary. If the file doesn't exist or is corrupt,
+              a default empty structure is returned.
+    """
+    if not os.path.exists(DATA_FILE):
+        return create_default_data()
+
+    try:
+        with open(DATA_FILE, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except (json.JSONDecodeError, OSError):
+        print("\nWARNING: Data file is missing/corrupt. Starting fresh.\n")
+        return create_default_data()
+
+
+def save_data(data: dict) -> None:
+    """
+    Saves the system data to the JSON file.
+
+    Args:
+        data (dict): The full system data dictionary to save.
+    """
+    try:
+        with open(DATA_FILE, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2)
+    except OSError:
+        print("\nERROR: Could not save data. Check storage/permissions.\n")
+
+
+# =============================================================================
+# Validation helpers
+# =============================================================================
+
+def is_non_empty(text: str) -> bool:
+    """
+    Checks if a text input contains non-space characters.
+
+    Args:
+        text (str): Input string from user.
+
+    Returns:
+        bool: True if non-empty, otherwise False.
+    """
+    return bool(text.strip())
+
+
+def is_valid_email(email: str) -> bool:
+    """
+    Checks whether an email looks valid using a simple pattern.
+
+    Args:
+        email (str): User-entered email.
+
+    Returns:
+        bool: True if it matches the pattern, otherwise False.
+    """
+    pattern = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+    return re.match(pattern, email) is not None
+
+
+def is_valid_phone(phone: str) -> bool:
+    """
+    Performs basic phone number validation:
+    - removes non-digit characters
+    - checks at least 7 digits remain
+
+    Args:
+        phone (str): User-entered phone number.
+
+    Returns:
+        bool: True if it looks like a valid phone number.
+    """
+    digits_only = re.sub(r"[^\d]", "", phone)
+    return len(digits_only) >= 7
+
+
+def is_valid_date(date_str: str) -> bool:
+    """
+    Checks date is valid and in YYYY-MM-DD format.
+
+    Args:
+        date_str (str): Date input.
+
+    Returns:
+        bool: True if valid date, otherwise False.
+    """
+    try:
+        datetime.strptime(date_str, "%Y-%m-%d")
+        return True
+    except ValueError:
+        return False
+
+
+def is_positive_int(value: str) -> bool:
+    """
+    Checks if a string can be converted to an integer > 0.
+
+    Args:
+        value (str): User-entered string.
+
+    Returns:
+        bool: True if integer > 0, otherwise False.
+    """
+    try:
+        return int(value) > 0
+    except ValueError:
+        return False
+
+
+# =============================================================================
+# ID and time helpers
+# =============================================================================
+
+def generate_event_id(length: int = 8) -> str:
+    """
+    Generates a short unique ID for an event.
+
+    Args:
+        length (int): Length of the ID string.
+
+    Returns:
+        str: Short unique event ID.
+    """
+    return str(uuid.uuid4())[:length]
+
+
+def generate_booking_ref(length: int = 10) -> str:
+    """
+    Generates a booking reference used for cancellation.
+
+    Args:
+        length (int): Length of the reference string.
+
+    Returns:
+        str: Booking reference (uppercase).
+    """
+    return str(uuid.uuid4()).replace("-", "")[:length].upper()
+
+
+def current_timestamp() -> str:
+    """
+    Returns a timestamp string for when a registration occurs.
+
+    Returns:
+        str: Timestamp formatted as YYYY-MM-DD HH:MM:SS
+    """
+    return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+
+# =============================================================================
+# Event helpers
+# =============================================================================
+
+def find_event_by_id(data: dict, event_id: str) -> dict | None:
+    """
+    Finds a single event by its ID.
+
+    Args:
+        data (dict): Full system data.
+        event_id (str): Event ID to search for.
+
+    Returns:
+        dict|None: The event dictionary if found, otherwise None.
+    """
+    for event in data["events"]:
+        if event["id"] == event_id:
+            return event
+    return None
+
+
+def event_spots_left(event: dict) -> int:
+    """
+    Calculates remaining spaces for an event.
+
+    Args:
+        event (dict): Event dictionary.
+
+    Returns:
+        int: Number of remaining spaces (can be 0).
+    """
+    return event["capacity"] - len(event["registrations"])
+
+
+def list_events(data: dict) -> None:
+    """
+    Prints a readable list of all events including capacity and spaces left.
+
+    Args:
+        data (dict): Full system data.
+    """
+    if not data["events"]:
+        print("\nNo events have been created yet.\n")
+        return
+
+    print("\n==================== EVENT LIST ====================")
+    for event in data["events"]:
+        spots_left = event_spots_left(event)
+        status = "FULL" if spots_left <= 0 else "AVAILABLE"
+
+        print(f"\nEvent ID:   {event['id']}")
+        print(f"Name:       {event['name']}")
+        print(f"Date:       {event['date']}")
+        print(f"Location:   {event['location']}")
+        print(f"Capacity:   {event['capacity']}")
+        print(f"Registered: {len(event['registrations'])}")
+        print(f"Spots left: {spots_left}")
+        print(f"Status:     {status}")
+
+    print("\n====================================================\n")
+
+
+# =============================================================================
+# Admin features: create/edit/delete events
+# =============================================================================
+
+def admin_create_event(data: dict) -> None:
+    """
+    Admin creates a new event with validated inputs.
+    """
+    print("\n--- ADMIN: Create Event ---")
+
+    name = input("Event name: ").strip()
+    if not is_non_empty(name):
+        print("ERROR: Event name cannot be empty.\n")
+        return
+
+    date = input("Event date (YYYY-MM-DD): ").strip()
+    if not is_valid_date(date):
+        print("ERROR: Date must be valid and in YYYY-MM-DD format.\n")
+        return
+
+    location = input("Event location: ").strip()
+    if not is_non_empty(location):
+        print("ERROR: Location cannot be empty.\n")
+        return
+
+    capacity_str = input("Event capacity (number): ").strip()
+    if not is_positive_int(capacity_str):
+        print("ERROR: Capacity must be a whole number greater than 0.\n")
+        return
+
+    event_id = generate_event_id()
+    new_event = {
+        "id": event_id,
+        "name": name,
+        "date": date,
+        "location": location,
+        "capacity": int(capacity_str),
+        "registrations": []
+    }
+
+    data["events"].append(new_event)
+    save_data(data)
+    print(f"\nSUCCESS: Event created. Event ID = {event_id}\n")
+
+
+def admin_edit_event(data: dict) -> None:
+    """
+    Admin edits an existing event.
+    Press Enter to keep a field unchanged.
+    """
+    print("\n--- ADMIN: Edit Event ---")
+    list_events(data)
+
+    event_id = input("Enter Event ID to edit: ").strip()
+    event = find_event_by_id(data, event_id)
+    if event is None:
+        print("ERROR: Event not found.\n")
+        return
+
+    print("\nPress Enter to keep existing values.\n")
+
+    new_name = input(f"New name [{event['name']}]: ").strip()
+    if new_name:
+        event["name"] = new_name
+
+    new_date = input(f"New date [{event['date']}]: ").strip()
+    if new_date:
+        if not is_valid_date(new_date):
+            print("ERROR: Invalid date format. No changes saved.\n")
+            return
+        event["date"] = new_date
+
+    new_location = input(f"New location [{event['location']}]: ").strip()
+    if new_location:
+        event["location"] = new_location
+
+    new_capacity = input(f"New capacity [{event['capacity']}]: ").strip()
+    if new_capacity:
+        if not is_positive_int(new_capacity):
+            print("ERROR: Capacity must be > 0. No changes saved.\n")
+            return
+
+        # Prevent reducing capacity below current number of registrations
+        new_cap_int = int(new_capacity)
+        current_regs = len(event["registrations"])
+        if new_cap_int < current_regs:
+            print(f"ERROR: Capacity cannot be less than current registrations ({current_regs}).\n")
+            return
+
+        event["capacity"] = new_cap_int
+
+    save_data(data)
+    print("\nSUCCESS: Event updated.\n")
+
+
+def admin_delete_event(data: dict) -> None:
+    """
+    Admin deletes an event and all registrations inside it (permanent action).
+    """
+    print("\n--- ADMIN: Delete Event ---")
+    list_events(data)
+
+    event_id = input("Enter Event ID to delete: ").strip()
+    event = find_event_by_id(data, event_id)
+    if event is None:
+        print("ERROR: Event not found.\n")
+        return
+
+    confirm = input(f"Type YES to delete '{event['name']}' (cannot be undone): ").strip().upper()
+    if confirm != "YES":
+        print("Cancelled. Event not deleted.\n")
+        return
+
+    data["events"] = [e for e in data["events"] if e["id"] != event_id]
+    save_data(data)
+    print("SUCCESS: Event deleted.\n")
+
+
+# =============================================================================
+# Registration features: register/cancel + admin view/export attendees
+# =============================================================================
+
+def is_duplicate_registration(event: dict, email: str) -> bool:
+    """
+    Checks whether a given email is already registered for the event.
+
+    Args:
+        event (dict): Event dictionary.
+        email (str): Normalised email (lowercase).
+
+    Returns:
+        bool: True if duplicate found, otherwise False.
+    """
+    for reg in event["registrations"]:
+        if reg["email"] == email:
+            return True
+    return False
+
+
+def user_register_for_event(data: dict) -> None:
+    """
+    User registers for an event:
+    - selects event ID
+    - validates capacity
+    - validates name/email/phone
+    - blocks duplicates
+    - generates booking reference
+    """
+    print("\n--- USER: Register for Event ---")
+    list_events(data)
+
+    event_id = input("Enter Event ID to register: ").strip()
+    event = find_event_by_id(data, event_id)
+    if event is None:
+        print("ERROR: Event not found.\n")
+        return
+
+    # Capacity rule: do not allow registration if full
+    if event_spots_left(event) <= 0:
+        print("ERROR: This event is FULL. Registration blocked.\n")
+        return
+
+    name = input("Full name: ").strip()
+    if not is_non_empty(name):
+        print("ERROR: Name is required.\n")
+        return
+
+    email = input("Email: ").strip().lower()
+    if not is_valid_email(email):
+        print("ERROR: Invalid email format.\n")
+        return
+
+    phone = input("Phone number: ").strip()
+    if phone and not is_valid_phone(phone):
+        # Phone is optional here, but if entered it must be valid
+        print("ERROR: Invalid phone number.\n")
+        return
+
+    # Duplicate rule: same email cannot register twice for same event
+    if is_duplicate_registration(event, email):
+        print("ERROR: This email is already registered for this event.\n")
+        return
+
+    booking_ref = generate_booking_ref()
+    registration = {
+        "ref": booking_ref,
+        "name": name,
+        "email": email,
+        "phone": phone,
+        "timestamp": current_timestamp()
+    }
+
+    event["registrations"].append(registration)
+    save_data(data)
+
+    print("\nSUCCESS: Registration accepted.")
+    print(f"Event: {event['name']} ({event['date']})")
+    print(f"Booking reference (keep this safe): {booking_ref}\n")
+
+
+def user_cancel_registration(data: dict) -> None:
+    """
+    User cancels a registration using a booking reference.
+    Searches through all events until it finds the matching ref.
+    """
+    print("\n--- USER: Cancel Registration ---")
+    ref = input("Enter booking reference: ").strip().upper()
+
+    if not is_non_empty(ref):
+        print("ERROR: Reference is required.\n")
+        return
+
+    for event in data["events"]:
+        for i, reg in enumerate(event["registrations"]):
+            if reg["ref"] == ref:
+                removed = event["registrations"].pop(i)
+                save_data(data)
+
+                print("\nSUCCESS: Registration cancelled.")
+                print(f"Event: {event['name']} ({event['date']})")
+                print(f"Name: {removed['name']} | Email: {removed['email']}\n")
+                return
+
+    print("ERROR: Booking reference not found.\n")
+
+
+def admin_view_attendees(data: dict) -> None:
+    """
+    Admin views the attendee list for a selected event.
+    """
+    print("\n--- ADMIN: View Attendees ---")
+    list_events(data)
+
+    event_id = input("Enter Event ID to view attendees: ").strip()
+    event = find_event_by_id(data, event_id)
+    if event is None:
+        print("ERROR: Event not found.\n")
+        return
+
+    if not event["registrations"]:
+        print("No attendees registered for this event yet.\n")
+        return
+
+    print(f"\nAttendees for: {event['name']} ({event['date']})")
+    print("-" * 80)
+    for reg in event["registrations"]:
+        print(f"Ref: {reg['ref']} | Name: {reg['name']} | Email: {reg['email']} | Phone: {reg['phone']} | Time: {reg['timestamp']}")
+    print("-" * 80)
+    print()
+
+
+def admin_export_attendees_to_csv(data: dict) -> None:
+    """
+    Admin exports attendees for a selected event to a CSV file.
+    """
+    print("\n--- ADMIN: Export Attendees to CSV ---")
+    list_events(data)
+
+    event_id = input("Enter Event ID to export: ").strip()
+    event = find_event_by_id(data, event_id)
+    if event is None:
+        print("ERROR: Event not found.\n")
+        return
+
+    if not event["registrations"]:
+        print("ERROR: No registrations to export.\n")
+        return
+
+    # Ensure export folder exists before writing the CSV
+    if not os.path.exists(EXPORT_FOLDER):
+        os.makedirs(EXPORT_FOLDER)
+
+    filepath = os.path.join(EXPORT_FOLDER, f"attendees_{event_id}.csv")
+
+    try:
+        with open(filepath, "w", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f)
+            writer.writerow(["BookingRef", "Name", "Email", "Phone", "Timestamp"])  # header
+
+            for reg in event["registrations"]:
+                writer.writerow([reg["ref"], reg["name"], reg["email"], reg["phone"], reg["timestamp"]])
+
+        print(f"\nSUCCESS: Exported attendees to: {filepath}\n")
+    except OSError:
+        print("ERROR: Could not write CSV file. Check permissions/storage.\n")
+
+
+# =============================================================================
+# Admin login + admin dashboard stats
+# =============================================================================
+
+def admin_login(data: dict) -> bool:
+    """
+    Simple admin login check.
+
+    Returns:
+        bool: True if login succeeds, False otherwise.
+    """
+    print("\n--- ADMIN LOGIN ---")
+    username = input("Username: ").strip()
+    password = input("Password: ").strip()
+
+    return (username == data["admin"]["username"]) and (password == data["admin"]["password"])
+
+
+def admin_show_stats(data: dict) -> None:
+    """
+    Shows basic system stats for admin:
+    - total events
+    - total registrations
+    - number of upcoming events (date >= today)
+    """
+    total_events = len(data["events"])
+    total_regs = sum(len(e["registrations"]) for e in data["events"])
+
+    today = datetime.now().date()
+    upcoming = 0
+    for e in data["events"]:
+        try:
+            event_date = datetime.strptime(e["date"], "%Y-%m-%d").date()
+            if event_date >= today:
+                upcoming += 1
+        except ValueError:
+            pass
+
+    print("\n--- ADMIN DASHBOARD ---")
+    print(f"Total events:         {total_events}")
+    print(f"Total registrations:  {total_regs}")
+    print(f"Upcoming events:      {upcoming}\n")
+
+
+# =============================================================================
+# Menus
+# =============================================================================
+
+def user_menu(data: dict) -> None:
+    """
+    Displays the user menu and routes user choices to user functions.
+    """
+    while True:
+        print("=== USER MENU ===")
+        print("1) List events")
+        print("2) Register for an event")
+        print("3) Cancel registration")
+        print("4) Back to main menu")
+
+        choice = input("Choose option: ").strip()
+
+        if choice == "1":
+            list_events(data)
+        elif choice == "2":
+            user_register_for_event(data)
+        elif choice == "3":
+            user_cancel_registration(data)
+        elif choice == "4":
+            print()
+            return
+        else:
+            print("Invalid option.\n")
+
+        # Reload to keep in-memory data in sync with the saved JSON file
+        data.clear()
+        data.update(load_data())
+
+
+def admin_menu(data: dict) -> None:
+    """
+    Displays the admin menu. Admin must login first.
+    """
+    if not admin_login(data):
+        print("Invalid username or password.\n")
+        return
+
+    print("Login successful.\n")
+
+    while True:
+        print("=== ADMIN MENU ===")
+        print("1) Dashboard stats")
+        print("2) List events")
+        print("3) Create event")
+        print("4) Edit event")
+        print("5) Delete event")
+        print("6) View attendees")
+        print("7) Export attendees to CSV")
+        print("8) Back to main menu")
+
+        choice = input("Choose option: ").strip()
+
+        if choice == "1":
+            admin_show_stats(data)
+        elif choice == "2":
+            list_events(data)
+        elif choice == "3":
+            admin_create_event(data)
+        elif choice == "4":
+            admin_edit_event(data)
+        elif choice == "5":
+            admin_delete_event(data)
+        elif choice == "6":
+            admin_view_attendees(data)
+        elif choice == "7":
+            admin_export_attendees_to_csv(data)
+        elif choice == "8":
+            print()
+            return
+        else:
+            print("Invalid option.\n")
+
+        # Reload to keep in-memory data in sync with the saved JSON file
+        data.clear()
+        data.update(load_data())
+
+
+def main() -> None:
+    """
+    Program entry point.
+    Shows the main menu and routes to either user or admin menus.
+    """
+    data = load_data()
+
+    while True:
+        print("======================================")
+        print("  EVENT REGISTRATION SYSTEM (ERS)")
+        print("======================================")
+        print("1) User")
+        print("2) Admin")
+        print("3) Exit")
+
+        choice = input("Choose option: ").strip()
+
+        if choice == "1":
+            user_menu(data)
+        elif choice == "2":
+            admin_menu(data)
+        elif choice == "3":
+            print("Goodbye!")
+            break
+        else:
+            print("Invalid option.\n")
+
+        # Refresh data at the end of the loop (safe habit)
+        data = load_data()
+
+
+if __name__ == "__main__":
+    main()
