@@ -1,0 +1,909 @@
+Usability features included 
+
+Tabular layout (Event Name / Date / Location / Status): supports rapid scanning and comparison of events. 
+
+Search bar: allows users to locate events quickly without scrolling, improving efficiency when many events exist. 
+
+“Register” buttons next to each event: reduces the number of clicks and makes the primary action obvious. 
+
+Full event indicators and disabled actions: if an event is full, the interface displays “Full” and disables the registration action. 
+
+ 
+
+Justification 
+
+A table layout is an established, user-friendly method of presenting structured information. A search feature is essential once the system scales beyond a small number of events. Disabling registration for full events is a usability and validation strategy: it prevents users attempting an action that will fail, therefore reducing frustration and support/admin workload. 
+
+ 
+
+ 
+
+2) Event Registration Form screen (attendee-facing) 
+
+ 
+
+Usability features included 
+
+Clear labels and required-field markers (*): ensures users understand exactly what must be entered. 
+
+Dropdown selection for event (where appropriate): prevents invalid event selection and reduces typing. 
+
+Immediate error messages (inline / message area): users receive instant feedback if a field is invalid rather than submitting repeatedly. 
+
+Single prominent “Register” button: the main action is obvious, supporting quick task completion. 
+
+ 
+
+Justification 
+
+Registration is the most common user workflow. Marking required fields and using dropdowns reduces user mistakes and improves data integrity (fewer missing fields, fewer invalid event IDs). Immediate, visible error feedback supports accessibility and user confidence because the system explains what to fix, rather than failing silently. 
+
+ 
+
+3) Organiser Login screen (admin-only) 
+
+ 
+
+Usability features included 
+
+Minimal layout (username + password + login button): reduces cognitive load and avoids overwhelming users. 
+
+Password masking: improves security and privacy in a shared environment. 
+
+Clear login-failure message: informs the user that credentials were incorrect without exposing which field was wrong. 
+
+ 
+
+Justification 
+
+Admin login is a security boundary. A simple design reduces the chance of incorrect input. Password masking protects sensitive credentials. The error message is intentionally generic to avoid leaking information (e.g., confirming whether a username exists), improving security while still guiding the user. 
+
+ 
+
+4) Admin Dashboard (organiser-facing) 
+
+ 
+
+Usability features included 
+
+Summary statistics area (e.g., total events / total registrations): provides quick situational awareness. 
+
+Event management table with action buttons: structured view for editing/deleting events. 
+
+Filtering options (e.g., by date/category): improves manageability when many events exist. 
+
+Separate, clearly labelled Edit and Delete actions: reduces accidental destructive actions. 
+
+Confirmation prompt before deletion: prevents irreversible mistakes. 
+
+ 
+
+Justification 
+
+Organisers must manage multiple events efficiently. A dashboard layout provides at-a-glance monitoring and supports professional workflow expectations. Confirmation prompts and separated destructive actions reduce human error, which is common in admin systems. Filtering is a usability enhancement that becomes critical as the dataset grows. 
+
+ 
+
+5) Attendee List + CSV Export screen (organiser-facing) 
+
+ 
+
+Usability features included 
+
+Attendee list displayed in a table (name/email/timestamp): supports clarity and quick verification. 
+
+Single “Export to CSV” button: clear and simple output mechanism. 
+
+Export success/failure feedback message: assures the organiser that the output has been generated correctly. 
+
+ 
+
+Justification 
+
+Outputs must be presented in a form suitable for administrative use. A table format mirrors typical reporting expectations. A CSV export supports interoperability with spreadsheets and institutional workflows. Feedback messages are essential because exporting is not visually obvious—users must know whether the action succeeded. 
+
+ 
+
+Global usability features across the system (applies to all screens) 
+
+Consistent layout and styling: users learn the interface once and transfer understanding between screens. 
+
+Immediate system feedback (success/error messages): prevents repeated submissions and supports confidence. 
+
+Validation integrated into the interface: reduces incorrect data entry at the earliest point. 
+
+Logical navigation flow: Event List → Registration Form → Confirmation, and Login → Dashboard → Attendees/Export. 
+
+ 
+
+Summary 
+
+ 
+
+Overall, the ERS interface design prioritises clarity, consistency, and prevention of user error. Features such as disabled buttons, dropdown selections, inline error messaging, and confirmation prompts reduce invalid actions and protect data integrity. These usability features directly support the project goals of improving efficiency, reducing administrative workload, and replacing manual spreadsheet-based workflows. 
+
+ 
+
+ 
+
+ 
+
+ 
+
+ 
+
+3.2.2 (d) Identify key variables / data structures / classes, justify choices and validation 
+
+ 
+
+Overview 
+
+ 
+
+The ERS is a data-driven system that relies on structured storage (SQLite) and rule-based processing. Key variables and data structures have been selected to ensure efficient retrieval, reliable validation, and maintainability. 
+
+ 
+
+Database tables and key fields (permanent data storage) 
+
+ 
+
+ORGANISERS table 
+
+organiser_id (INTEGER, PK) 
+
+Justification: unique identifier for each organiser; avoids ambiguity that can occur with usernames. 
+
+username (TEXT, UNIQUE) 
+
+Justification: ensures organisers cannot share the same login identity. 
+
+password_hash (TEXT) 
+
+Justification: passwords must not be stored in plain text; hashing reduces risk in the event of database exposure. 
+
+ 
+
+Validation rules 
+
+username must be non-empty and unique. 
+
+password_hash must be generated using the same hashing method each time to allow correct comparisons. 
+
+ 
+
+EVENTS table 
+
+event_id (INTEGER, PK) 
+
+Justification: stable identifier required for linking registrations. 
+
+organiser_id (INTEGER, FK → ORGANISERS.organiser_id) 
+
+Justification: establishes ownership and supports access control (organisers manage their own events). 
+
+title (TEXT) 
+
+date (TEXT or DATE format) 
+
+time (TEXT) 
+
+location (TEXT) 
+
+description (TEXT) 
+
+capacity (INTEGER) 
+
+ 
+
+Justification 
+
+Events require structured fields to enable searching, display in the UI, and enforcement of capacity limits. 
+
+ 
+
+Validation rules 
+
+title must be non-empty. 
+
+capacity must be an integer and capacity ≥ 1. 
+
+date must follow a valid format (e.g., DD/MM/YYYY) and be a real calendar date. 
+
+time must follow a valid format (e.g., HH:MM). 
+
+location/description may be length-limited to prevent unrealistic input. 
+
+ 
+
+REGISTRATIONS table 
+
+registration_id (INTEGER, PK) 
+
+event_id (INTEGER, FK → EVENTS.event_id) 
+
+name (TEXT) 
+
+email (TEXT) 
+
+timestamp (TEXT / DATETIME) 
+
+status (TEXT, optional) 
+
+ 
+
+Justification 
+
+Registrations represent a many-to-one relationship with events. The timestamp enables auditing and ordering. 
+
+ 
+
+Validation rules 
+
+name must be non-empty. 
+
+email must be non-empty and match a valid email pattern. 
+
+Duplicate prevention: enforce UNIQUE(event_id, email) in SQLite (or check in code) to prevent the same email registering twice for the same event. 
+
+event_id must exist in EVENTS (referential integrity). 
+
+ 
+
+ 
+
+ 
+
+ 
+
+ 
+
+ 
+
+ 
+
+Key variables used during processing 
+
+Key data structures used in the implementation 
+
+During runtime, the ERS also uses in-memory data structures to represent database records and pass data between modules efficiently: 
+
+event_data (dictionary): stores event fields as key-value pairs, e.g. {title, date, time, location, description, capacity}. 
+
+Justification: This reduces parameter errors and keeps CRUD functions clean. It also enables validation loops (iterate through required fields) rather than writing repeated checks. 
+
+events_list (list of dictionaries/tuples): used to display the event list in the GUI table. 
+
+Justification: Lists preserve ordering and allow sorting/filtering (e.g. by date). 
+
+attendees_list (list of tuples): e.g. (name, email, timestamp) fetched from SQLite for display/export. 
+
+Justification: This structure matches database query outputs, is memory-efficient, and can be written to CSV directly. 
+
+ 
+
+ 
+
+Authentication variables 
+
+input_username (string): collected from GUI input 
+
+input_password (string): collected from GUI input 
+
+stored_password_hash (string): retrieved from database 
+
+computed_hash (string): hash of input_password for comparison 
+
+is_admin (boolean/session flag): indicates whether organiser privileges are active 
+
+ 
+
+Justification 
+
+These variables support secure authentication without exposing plain-text credentials. 
+
+ 
+
+Validation 
+
+username/password must not be blank 
+
+incorrect credentials return a generic error 
+
+ 
+
+Event management variables 
+
+event_id (int): identifies event to edit/delete/view 
+
+event_data (dict/object): groups title/date/time/location/description/capacity for insertion/updating 
+
+ 
+
+Justification 
+
+Using event_data as a grouped structure makes code maintainable and reduces parameter errors. 
+
+ 
+
+Validation 
+
+type and range checks (capacity int ≥ 1) 
+
+format checks (date/time) 
+
+ 
+
+ 
+
+Registration processing variables 
+
+selected_event_id (int): chosen event 
+
+attendee_name (string) 
+
+attendee_email (string) 
+
+registration_count (int): number of current registrations for capacity checking 
+
+capacity (int): max allowed for the event 
+
+is_duplicate (bool): computed by searching existing registration record 
+
+ 
+
+Justification 
+
+These variables implement the business rules: required fields, duplicate prevention, capacity enforcement. 
+
+ 
+
+Validation 
+
+required-field checks 
+
+email format validation 
+
+duplicate check 
+
+capacity check: registration_count < capacity 
+
+ 
+
+ 
+
+ 
+
+ 
+
+ 
+
+ 
+
+ 
+
+Class/module design (structure of solution) 
+
+ 
+
+The ERS is modular to support maintainability and testing. A typical structure includes: 
+
+ 
+
+UIController 
+
+ 
+
+Responsibilities: display screens, collect inputs, show feedback messages 
+
+ 
+
+Justification: keeps interface code separate from logic so it is easier to change the GUI without rewriting rules. 
+
+ 
+
+AuthService 
+
+Responsibilities: verify credentials, manage login state 
+
+Justification: centralises authentication and supports secure handling of passwords. 
+
+ 
+
+EventService 
+
+ 
+
+Responsibilities: create/edit/delete/retrieve events 
+
+Justification: centralises event CRUD operations and validation rules. 
+
+ 
+
+ 
+
+ 
+
+RegistrationService 
+
+ 
+
+Responsibilities: validate registration, check duplicates, check capacity, commit approved registrations 
+
+Justification: ensures the most error-prone area (registrations) is isolated and testable. 
+
+ 
+
+ExportService 
+
+ 
+
+Responsibilities: fetch attendees for an event and export CSV 
+
+Justification: separates output/reporting logic from core logic. 
+
+ 
+
+Database 
+
+ 
+
+Responsibilities: parameterised SQL execution and data retrieval 
+
+Justification: prevents repeated SQL code and supports safe database access (parameterised queries). 
+
+ 
+
+ 
+
+ 
+
+ 
+
+ 
+
+ 
+
+ 
+
+ 
+
+ 
+
+ 
+
+ 
+
+3.2.3 the approach to testing 
+
+ 
+
+Overview 
+
+ 
+
+Testing will be performed throughout development (iterative testing) and again after completion (post-development testing). Test data is selected to cover: 
+
+normal/typical cases (expected valid input) 
+
+boundary cases (capacity limits, empty strings) 
+
+erroneous cases (invalid formats, duplicates) 
+
+security/access cases (incorrect login) 
+
+ 
+
+This ensures both functionality and validation rules are robust. 
+
+ 
+
+ 
+
+Testing technique justification 
+
+Test data was designed using a mixture of normal testing, boundary value analysis, and erroneous/invalid testing. For example, capacity is tested at capacity-1, capacity, and capacity+1 to verify the rule is enforced exactly at the boundary, and email validation is tested using near-valid formats to ensure the check is not overly permissive. 
+
+ 
+
+Testing Data Tables 
+
+ 
+
+Testing has been planned during the design stage to ensure that all functional and non-functional requirements can be verified systematically. Test data has been selected to include normal cases, boundary cases and erroneous cases. This ensures that validation rules, business logic and security constraints are enforced correctly before and after implementation. 
+
+ 
+
+Test Table 1: Organiser Login Authentication 
+
+ 
+
+Test ID 
+
+Test Description 
+
+Test Data (Input) 
+
+Expected Result 
+
+Justification 
+
+L1 
+
+Valid login 
+
+Username: admin1Password: correct password 
+
+Admin dashboard opens 
+
+Confirms correct credentials allow access 
+
+L2 
+
+Empty username 
+
+Username: “”Password: password 
+
+Error message shown 
+
+Prevents blank input 
+
+L3 
+
+Empty password 
+
+Username: admin1Password: “” 
+
+Error message shown 
+
+Ensures required fields are enforced 
+
+L4 
+
+Incorrect password 
+
+Username: admin1Password: wrongpassword 
+
+Login rejected 
+
+Protects system security 
+
+L5 
+
+Unknown user 
+
+Username: fakeuserPassword: any 
+
+Login rejected 
+
+Prevents unauthorised access 
+
+ 
+
+Justification: Covers normal login, missing fields, wrong password, and unknown accounts. Also checks that error messages are correct and security is preserved. 
+
+ 
+
+ 
+
+Test Table 2: Event Creation and Editing 
+
+ 
+
+Test ID 
+
+Test Description 
+
+Test Data (Input) 
+
+Expected Result 
+
+Justification 
+
+E1 
+
+Valid event creation 
+
+Title: Open DayDate: 15/01/2026Time: 14:00Capacity: 30 
+
+Event saved and displayed 
+
+Normal operating case 
+
+E2 
+
+Missing title 
+
+Title: “” 
+
+Error message 
+
+Title is mandatory 
+
+E3 
+
+Invalid date 
+
+Date: 35/15/2026 
+
+Error message 
+
+Prevents impossible dates 
+
+E4 
+
+Zero capacity 
+
+Capacity: 0 
+
+Error message 
+
+Boundary value test 
+
+E5 
+
+Negative capacity 
+
+Capacity: -10 
+
+Error message 
+
+Prevents invalid numeric input 
+
+E6 
+
+Non-numeric capacity 
+
+Capacity: “abc” 
+
+Error message 
+
+Type validation 
+
+Justification 
+
+Ensures validation rules prevent corrupt data from entering the database and confirms constraints behave correctly. 
+
+ 
+
+ 
+
+ 
+
+ 
+
+ 
+
+Test Table 3: Event Registration Validation 
+
+ 
+
+Test ID 
+
+Test Description 
+
+Test Data (Input) 
+
+Expected Result 
+
+Justification 
+
+R1 
+
+Valid registration 
+
+Name: Farhad JanjuaEmail: farhad@email.com 
+
+Registration accepted 
+
+Typical use case 
+
+R2 
+
+Empty name 
+
+Name: “” 
+
+Error message 
+
+Required field validation 
+
+R3 
+
+Empty email 
+
+Email: “” 
+
+Error message 
+
+Required field validation 
+
+R4 
+
+Invalid email format 
+
+Email: farhademail.com 
+
+Error message 
+
+Format validation 
+
+R5 
+
+Invalid event ID 
+
+Event ID: 9999 
+
+Error message 
+
+Prevents invalid database reference 
+
+ 
+
+Justification 
+
+Registrations are the highest-risk part of the system. These tests verify that the system rejects invalid input, blocks duplicates, and enforces capacity accurately. 
+
+ 
+
+ 
+
+ 
+
+ 
+
+ 
+
+ 
+
+Test Table 4: Duplicate Registration Prevention 
+
+ 
+
+Test ID 
+
+Test Description 
+
+Test Data (Input) 
+
+Expected Result 
+
+Justification 
+
+D1 
+
+First registration 
+
+Email: test@email.com 
+
+Registration accepted 
+
+Normal registration 
+
+D2 
+
+Duplicate registration 
+
+Same email + same event 
+
+Registration rejected 
+
+Enforces uniqueness constraint 
+
+Justification:  
+
+Confirms the system prevents duplicate registrations for the same event using the same email, enforcing UNIQUE(event_id, email) and meeting the duplicate-prevention success criteria. 
+
+ 
+
+ 
+
+Test Table 5: Capacity Boundary Testing 
+
+ 
+
+Test ID 
+
+Test Description 
+
+Test Data (Input) 
+
+Expected Result 
+
+Justification 
+
+C1 
+
+Under capacity 
+
+Capacity: 2Registrations: 1 
+
+Accepted 
+
+Normal case 
+
+C2 
+
+At capacity 
+
+Capacity: 2Registrations: 2 
+
+Accepted 
+
+Boundary value 
+
+C3 
+
+Over capacity 
+
+Capacity: 2Registrations: 3 
+
+Rejected 
+
+Prevents overbooking 
+
+ 
+
+Justification: 
+
+This table tests boundary values around the event capacity limit to ensure that the system enforces capacity rules correctly. By testing registrations below, at, and above the maximum capacity, it confirms that overbooking is prevented while allowing valid registrations. This is essential to meet the success criterion that events must not accept registrations beyond their defined capacity. 
+
+ 
+
+ 
+
+ 
+
+Test Table 6: CSV Export Functionality 
+
+ 
+
+Test ID 
+
+Test Description 
+
+Test Data (Input) 
+
+Expected Result 
+
+Justification 
+
+X1 
+
+Export with registrations 
+
+Event with attendees 
+
+CSV file created 
+
+Confirms export works 
+
+X2 
+
+Export empty event 
+
+No registrations 
+
+CSV headers only or message 
+
+Handles empty datasets 
+
+X3 
+
+Invalid save location 
+
+Restricted folder 
+
+Error message 
+
+File error handling 
+
+ 
+
+Justification: 
+
+This table verifies that the system can reliably generate CSV exports under normal and error conditions. Testing exports with data, without data, and to invalid locations ensures that the system produces correct outputs and provides appropriate feedback to organisers. This confirms that administrative reporting requirements are met and that errors are handled gracefully. 
+
+ 
+
+ 

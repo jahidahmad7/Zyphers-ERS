@@ -14,7 +14,7 @@ export function Header() {
           <div className="bg-primary/10 p-2 rounded-lg group-hover:bg-primary/20 transition-colors">
             <CalendarDays className="w-6 h-6 text-primary" />
           </div>
-          <span className="font-display font-bold text-xl tracking-tight">EventFlow</span>
+          <span className="font-display font-bold text-xl tracking-tight">Zyphers</span>
         </Link>
 
         <nav className="flex items-center gap-4">

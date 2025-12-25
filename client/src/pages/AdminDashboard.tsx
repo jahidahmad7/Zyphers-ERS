@@ -37,12 +37,15 @@ export default function AdminDashboard() {
   return (
     <div className="min-h-screen bg-muted/10">
       <header className="bg-white border-b px-6 py-4 flex justify-between items-center sticky top-0 z-10">
-        <h1 className="text-2xl font-display font-bold text-foreground">Event Dashboard</h1>
+        <div className="flex flex-col">
+          <h1 className="text-2xl font-display font-bold text-foreground">Zyphers Event System</h1>
+          <p className="text-xs text-muted-foreground">Admin Dashboard</p>
+        </div>
         <div className="flex items-center gap-4">
           <Link href="/">
             <Button variant="ghost">View Public Site</Button>
           </Link>
-          <Button variant="outline" onClick={handleLogout} className="text-destructive hover:text-destructive">
+          <Button variant="outline" onClick={handleLogout} className="text-destructive hover:text-destructive" data-testid="button-logout">
             <LogOut className="w-4 h-4 mr-2" />
             Logout
           </Button>
@@ -50,6 +53,26 @@ export default function AdminDashboard() {
       </header>
 
       <main className="container mx-auto px-4 py-8">
+        {/* Dashboard Statistics */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+          <div className="bg-white rounded-lg border p-6">
+            <p className="text-sm font-medium text-muted-foreground mb-2">Total Events</p>
+            <p className="text-3xl font-bold text-foreground" data-testid="stat-total-events">{events?.length || 0}</p>
+          </div>
+          <div className="bg-white rounded-lg border p-6">
+            <p className="text-sm font-medium text-muted-foreground mb-2">Total Registrations</p>
+            <p className="text-3xl font-bold text-foreground" data-testid="stat-total-registrations">
+              {events?.reduce((sum, e) => sum + e.registeredCount, 0) || 0}
+            </p>
+          </div>
+          <div className="bg-white rounded-lg border p-6">
+            <p className="text-sm font-medium text-muted-foreground mb-2">Upcoming Events</p>
+            <p className="text-3xl font-bold text-foreground" data-testid="stat-upcoming-events">
+              {events?.filter(e => new Date(e.date) > new Date()).length || 0}
+            </p>
+          </div>
+        </div>
+
         <div className="flex justify-between items-center mb-8">
           <h2 className="text-lg font-semibold text-muted-foreground">Manage Events</h2>
           <EventDialog />
@@ -61,8 +84,10 @@ export default function AdminDashboard() {
               <TableRow className="bg-muted/50">
                 <TableHead>Event Name</TableHead>
                 <TableHead>Date</TableHead>
+                <TableHead>Time</TableHead>
                 <TableHead>Location</TableHead>
-                <TableHead>Capacity</TableHead>
+                <TableHead>Category</TableHead>
+                <TableHead className="text-center">Registrations</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -81,18 +106,24 @@ export default function AdminDashboard() {
                 </TableRow>
               ) : (
                 events?.map((event) => (
-                  <TableRow key={event.id}>
+                  <TableRow key={event.id} data-testid={`row-event-${event.id}`}>
                     <TableCell className="font-medium">{event.name}</TableCell>
-                    <TableCell>{format(new Date(event.date), "MMM d, yyyy")}</TableCell>
-                    <TableCell>{event.location}</TableCell>
+                    <TableCell>{format(new Date(event.date), "MMM d")}</TableCell>
+                    <TableCell>{event.time || "—"}</TableCell>
+                    <TableCell className="text-sm">{event.location}</TableCell>
                     <TableCell>
-                      <Badge variant={event.registeredCount >= event.capacity ? "destructive" : "secondary"}>
-                        {event.registeredCount} / {event.capacity}
+                      {event.category && (
+                        <Badge variant="outline" className="text-xs capitalize">{event.category}</Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-center">
+                      <Badge variant={event.registeredCount >= event.capacity ? "destructive" : "secondary"} data-testid={`badge-capacity-${event.id}`}>
+                        {event.registeredCount}/{event.capacity}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-right space-x-2">
+                    <TableCell className="text-right space-x-1">
                       <Link href={`/admin/events/${event.id}/attendees`}>
-                        <Button variant="ghost" size="icon" title="View Attendees">
+                        <Button variant="ghost" size="icon" title="View Attendees" data-testid={`button-attendees-${event.id}`}>
                           <Users className="w-4 h-4 text-primary" />
                         </Button>
                       </Link>
@@ -101,6 +132,7 @@ export default function AdminDashboard() {
                         variant="ghost" 
                         size="icon" 
                         title="Delete"
+                        data-testid={`button-delete-event-${event.id}`}
                         onClick={() => {
                           if(confirm("Are you sure? This will also delete all registrations.")) {
                             deleteMutation.mutate(event.id);

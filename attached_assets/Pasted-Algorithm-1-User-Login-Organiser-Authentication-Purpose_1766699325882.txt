@@ -1,0 +1,185 @@
+Algorithm 1: User Login (Organiser Authentication) 
+
+Purpose: Restrict admin functions (event creation/editing/deletion, export) to authorised organisers only. 
+
+User opens the Login Screen and enters username and password. 
+
+System checks that neither field is empty. 
+
+If empty → display error message and stop. 
+
+System queries the database for the organiser record where username = input_username. 
+
+If no record found → display “Invalid username or password” and stop. 
+
+If record exists → retrieve password_hash. 
+
+System hashes the entered password using the same hashing method used when the password was stored. 
+
+Compare the computed hash with the stored password_hash. 
+
+If hashes match → set session state is_admin = True and open Admin Dashboard. 
+
+If hashes do not match → display “Invalid username or password”. 
+
+ 
+
+Justification: This ensures only authorised users can access sensitive features and protects organiser credentials by never storing or comparing plain-text passwords. 
+
+ 
+
+ 
+
+ 
+
+Algorithm 2: Event Creation / Editing (Organiser Workflow) 
+
+Purpose: Allow organisers to manage events accurately while preventing invalid event data. 
+
+Organiser opens Create Event or Edit Event in the Admin Dashboard. 
+
+System collects input fields: title, date, time, location, description, capacity. 
+
+Validation checks: 
+
+title must not be empty 
+
+capacity must be an integer and capacity ≥ 1 
+
+date must be in a valid format (and not impossible, e.g. 35/15/2025) 
+
+If any validation fails → show clear error message and stop. 
+
+If creating: 
+
+Insert event into Events table (new event_id generated automatically). 
+
+If editing: 
+
+Update existing event row while keeping the same event_id. 
+
+Confirm database commit succeeded. 
+
+Refresh admin event list so the organiser can see the updated record immediately. 
+
+ 
+
+Justification: This prevents unrealistic or corrupt data (e.g., capacity = -10) entering the database and guarantees that edited events remain linked correctly to existing registrations via the persistent event_id. 
+
+ 
+
+Algorithm 3: Public Registration Processing (Validation + Decision Rules) 
+
+Purpose: Ensure only valid registrations are accepted, duplicates are blocked, and capacity rules are enforced. 
+
+User selects an event and opens the Registration Form. 
+
+User submits fields: name, email. 
+
+System checks required fields: 
+
+name not empty 
+
+email not empty 
+
+System checks email format (basic pattern check such as containing @ and a domain). 
+
+System checks event exists in database (event_id must be valid). 
+
+Duplicate check: 
+
+Query Registrations where event_id = selected_event_id AND email = input_email. 
+
+If found → reject and show “Email already registered for this event”. 
+
+Capacity check: 
+
+Count registrations for the event. 
+
+Compare count with capacity stored in the Events table. 
+
+If count ≥ capacity → reject and show “Event is full”. 
+
+If all checks pass → return success to Registration Finalisation. 
+
+ 
+
+Justification: These decision steps replace manual spreadsheet checking and eliminate common errors (duplicates, oversubscription, missing fields). 
+
+ 
+
+Algorithm 4: Registration Finalisation (Database Commit + Confirmation) 
+
+Purpose: Store registrations only after processing rules have approved them. 
+
+Receive approved registration data: event_id, name, email. 
+
+Insert a new record into Registrations. 
+
+Commit the transaction. 
+
+If commit fails → show controlled error message (“Registration failed. Please try again.”). 
+
+If commit succeeds → show on-screen confirmation message immediately. 
+
+ 
+
+Justification: Splitting registration into processing + finalisation prevents invalid or partial registrations being stored and makes testing easier because each stage can be tested independently. 
+
+ 
+
+Algorithm 5: Export Attendee List (Admin CSV Export) 
+
+Purpose: Allow organisers to export reliable attendee lists for planning and record-keeping. 
+
+Organiser selects an event in the Admin Dashboard. 
+
+System queries the database for all registrations with event_id = selected_event_id. 
+
+System formats results into rows: name, email, timestamp. 
+
+Organiser chooses a save location and filename. 
+
+System writes CSV file with headers and data rows. 
+
+If file write fails (permissions/path error) → show error message. 
+
+If successful → show “Export complete” message. 
+
+ 
+
+Justification: This provides a professional output that spreadsheets/forms do not generate automatically, meeting organisational reporting needs. 
+
+ 
+
+How these algorithms form a complete solution: 
+
+Together, these algorithms support the full system lifecycle: organisers can securely log in and manage events, users can register with validation and enforcement of rules, and organisers can export data for administration. This fully replaces manual workflows with a consistent computational process. 
+
+Justifying choices made, the usability features to be included in the solution 
+
+ 
+
+The ERS is intended for non-technical users (e.g., school staff, small business admins, students), so usability is prioritised to reduce confusion and minimise mistakes. 
+
+ 
+
+INTERFACE DESIGN AND USABILITY features 
+
+Interface design overview 
+
+ 
+
+The Event Registration System (ERS) will be used by non-technical users (e.g., students registering for events and staff/community organisers managing events). Therefore, usability is a primary design priority. The GUI is designed to be clear, consistent, and error-resistant, reducing confusion, lowering the likelihood of invalid input, and increasing completion rates for key tasks (registration, event management, export). 
+
+ 
+
+The interface has been designed before implementation using annotated mock-ups so that layout decisions can be justified and validated early. This prevents wasted development time and ensures the final system meets usability requirements. 
+
+ 
+
+Annotated GUI designs 
+
+ 
+
+ 
