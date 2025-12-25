@@ -1,0 +1,63 @@
+Event Creation and Management 
+
+Admins can create, edit, and delete events easily. 
+
+Include fields for event names, date, time, location description, and capacity. 
+
+Ability to assign categories such as workshops, seminars, and social events for easy filtering. 
+
+Real time tracking of registrations for events. 
+
+Registration & Attendee Management 
+
+Simple, mobile-friendly registration forms for users. 
+
+Automatic confirmation emails upon registration. 
+
+Ability for users to view, edit or cancel their registrations/bookings. 
+
+Admin dashboard showing attendees per event, including export to CSV for reporting. 
+
+Autofill details. 
+
+ 
+
+As a student myself, there are many events we are told to sign up for; most with long forms meaning a lot of time taken. The proposed feature in my ERS includes ‘Autofill’ which would automatically fill in the common details for each event, reducing the time taken to fill out details for each form. This would improve user experience by making registration quicker and less frustrating for students are normal users as well. 
+
+ 
+
+Customisation & Branding: 
+
+Organisations can apply their logos, colour schemes, and themes. 
+
+Ability to customise confirmation emails and event pages. 
+
+Optional fields for extra attendee information, tailored to each organisation's needs.  
+
+Security & Data Handling 
+
+Secure storage of attendee information with password hashing, access control, and parameterised queries 
+
+User accounts with protected passwords for admins and staff. 
+
+Data export and deletion options to comply with privacy regulations. 
+
+Notifications & Communication 
+
+Automatic email reminders before events 
+
+Reporting & Analytics 
+
+Summary statistics; number of registrations, attendance trends, and event popularity. 
+
+Exportable reports for organisational use and planning future events. 
+
+Accessibility & Device Compatibility 
+
+Fully responsive design for desktops, tablets, and mobile devices. 
+
+Simple intuitive interface to accommodate users with minimal technical knowledge. 
+
+Iterative Feedback Integration 
+
+System designed to incorporate user feedback during testing phases. 

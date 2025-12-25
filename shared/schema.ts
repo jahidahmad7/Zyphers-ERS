@@ -1,4 +1,3 @@
-
 import { pgTable, text, serial, integer, timestamp } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -8,7 +7,10 @@ export const events = pgTable("events", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
   date: text("date").notNull(), // YYYY-MM-DD
+  time: text("time"), // HH:MM format (optional)
   location: text("location").notNull(),
+  description: text("description"), // Event description
+  category: text("category"), // workshop, seminar, social, other
   capacity: integer("capacity").notNull(),
 });
 

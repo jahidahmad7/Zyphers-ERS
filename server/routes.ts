@@ -1,9 +1,29 @@
-
 import type { Express } from "express";
 import type { Server } from "http";
 import { storage } from "./storage";
 import { api, errorSchemas } from "@shared/routes";
 import { z } from "zod";
+
+function generateCSV(registrations: any[], eventName: string): string {
+  const headers = ["Name", "Email", "Phone", "Booking Reference", "Registration Date"];
+  const rows = registrations.map(reg => [
+    reg.name,
+    reg.email,
+    reg.phone,
+    reg.bookingRef,
+    new Date(reg.createdAt).toLocaleString()
+  ]);
+  
+  const csv = [
+    `Event: ${eventName}`,
+    `Export Date: ${new Date().toLocaleString()}`,
+    "",
+    headers.join(","),
+    ...rows.map(row => row.map(cell => `"${cell}"`).join(","))
+  ].join("\n");
+  
+  return csv;
+}
 
 export async function registerRoutes(
   httpServer: Server,
@@ -107,6 +127,21 @@ export async function registerRoutes(
       res.json(event.registrations);
   });
 
+  // -- CSV Export --
+  app.get(api.registrations.export.path, async (req, res) => {
+    try {
+      const event = await storage.getEvent(Number(req.params.id));
+      if (!event) return res.status(404).json({ message: "Event not found" });
+
+      const csv = generateCSV(event.registrations, event.name);
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', `attachment; filename="attendees-${event.id}.csv"`);
+      res.send(csv);
+    } catch (err) {
+      res.status(500).json({ message: "Error generating CSV" });
+    }
+  });
+
   // -- Admin Auth --
   app.post(api.admin.login.path, async (req, res) => {
       const { username, password } = req.body;
@@ -122,19 +157,28 @@ export async function registerRoutes(
       await storage.createEvent({
           name: "Annual Tech Conference",
           date: "2025-06-15",
+          time: "09:00",
           location: "Convention Center, Hall A",
+          description: "Join us for our annual tech conference featuring keynote speakers from industry leaders.",
+          category: "seminar",
           capacity: 100
       });
       await storage.createEvent({
           name: "Python Workshop",
           date: "2025-07-20",
+          time: "14:00",
           location: "Room 304",
+          description: "Hands-on workshop to learn Python programming basics and best practices.",
+          category: "workshop",
           capacity: 30
       });
        await storage.createEvent({
           name: "Networking Mixer",
           date: "2025-08-05",
+          time: "18:00",
           location: "Rooftop Lounge",
+          description: "Casual networking event to meet professionals and make connections.",
+          category: "social",
           capacity: 50
       });
   }

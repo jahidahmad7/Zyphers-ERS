@@ -1,4 +1,3 @@
-
 import { db } from "./db";
 import {
   events, registrations,
@@ -20,11 +19,11 @@ export interface IStorage {
   getRegistrationByRef(ref: string): Promise<Registration | undefined>;
   deleteRegistration(ref: string): Promise<void>;
   checkDuplicateRegistration(eventId: number, email: string): Promise<boolean>;
+  getRegistrationsByEventId(eventId: number): Promise<Registration[]>;
 }
 
 export class DatabaseStorage implements IStorage {
   async getEvents(): Promise<(Event & { registeredCount: number })[]> {
-    // Get all events and count registrations for each
     const result = await db.query.events.findMany({
       with: {
         registrations: true
@@ -66,7 +65,6 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createRegistration(insertReg: InsertRegistration & { eventId: number }): Promise<Registration> {
-    // Generate simple 8-char booking ref similar to python script
     const bookingRef = randomUUID().replace(/-/g, '').substring(0, 8).toUpperCase();
     
     const [reg] = await db.insert(registrations).values({
@@ -94,6 +92,13 @@ export class DatabaseStorage implements IStorage {
       )
     });
     return !!existing;
+  }
+
+  async getRegistrationsByEventId(eventId: number): Promise<Registration[]> {
+    return await db.query.registrations.findMany({
+      where: eq(registrations.eventId, eventId),
+      orderBy: (regs, { desc }) => [desc(regs.createdAt)]
+    });
   }
 }
 

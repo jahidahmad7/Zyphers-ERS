@@ -1,4 +1,3 @@
-
 import { z } from 'zod';
 import { insertEventSchema, insertRegistrationSchema, events, registrations } from './schema';
 
@@ -83,6 +82,13 @@ export const api = {
         path: '/api/events/:id/registrations',
         responses: {
             200: z.array(z.custom<typeof registrations.$inferSelect>()),
+        }
+    },
+    export: {
+        method: 'GET' as const,
+        path: '/api/events/:id/registrations/export/csv',
+        responses: {
+            200: z.custom<string>(), // CSV data
         }
     }
   },
