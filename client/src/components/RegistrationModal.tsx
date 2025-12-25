@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -32,17 +32,39 @@ const formSchema = insertRegistrationSchema.pick({
 
 type FormValues = z.infer<typeof formSchema>;
 
+// Get autofill data from localStorage
+function getAutofillData(): Partial<FormValues> {
+  try {
+    const stored = localStorage.getItem("registrationAutofill");
+    return stored ? JSON.parse(stored) : {};
+  } catch {
+    return {};
+  }
+}
+
+// Save autofill data to localStorage
+function saveAutofillData(data: FormValues) {
+  try {
+    localStorage.setItem("registrationAutofill", JSON.stringify(data));
+  } catch {
+    // Silently fail if localStorage is unavailable
+  }
+}
+
 export function RegistrationModal({ event, disabled }: RegistrationModalProps) {
   const [open, setOpen] = useState(false);
   const [successData, setSuccessData] = useState<{ bookingRef: string } | null>(null);
+  const autofillData = getAutofillData();
   
   const { register, handleSubmit, formState: { errors }, reset } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
+    defaultValues: autofillData,
   });
 
   const mutation = useCreateRegistration();
 
   const onSubmit = (data: FormValues) => {
+    saveAutofillData(data);
     mutation.mutate(
       { ...data, eventId: event.id },
       {

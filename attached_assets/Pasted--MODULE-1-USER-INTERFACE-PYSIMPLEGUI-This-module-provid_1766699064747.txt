@@ -1,0 +1,203 @@
+ 
+
+MODULE 1: USER INTERFACE (PYSIMPLEGUI) 
+
+This module provides all screens the user interacts with and controls navigation between them. It is event driven (button clicks/selection trigger functions) and is responsible for collecting user input, displaying data returned from the database and showing feedback messages. The UI does not directly edit the database; instead, it calls functions in the other modules to keep responsibilities separated. 
+
+Sub-components 
+
+Public Event List Screen: Displays a list/table of upcoming events (title, data, location, remaining spaces). Allows the user to select an event and open its details. 
+
+Event Details Screen: Displays full event information (description, capacity, current registrations). Includes a “Register” button. 
+
+Registration Form Screen: Input fields for attendee data (e.g., name, email). Includes submit/cancel buttons. Error messages are shown next to fields or in a popup. 
+
+Login Screen (Organiser): Username + password inputs for organiser access. 
+
+Admin Dashboard Screen: Tabs/buttons for creating events, editing/deleting events, viewing attendees, and exporting CSV. 
+
+ 
+
+Usability features included: 
+
+Clear labels and consistent layout across screens 
+
+Dropdowns/date pickers where appropriate (reduces typing errors) 
+
+Confirmation popups before destructive actions (e.g., delete event) 
+
+Success/error popups after key actions (register, login, create event) 
+
+Disabled buttons when actions are invalid (e.g., “Register” disabled if event full) 
+
+ 
+
+ 
+
+ 
+
+ 
+
+MODULE 2: Authentication system 
+
+This module ensures only authorised organisers can access the admin dashboard and event management features. It validates credentials against the organisers table in SQLite and manages a simple “logged_in” state within the application session. Passwords are not stored in plain text; they will be stored as hashes to ensure maximum prevention of interception. 
+
+Responsibilities: 
+
+Validate organiser username exists 
+
+Hash the entered password and compare to stored hash 
+
+If correct, set session state (e.g., is_admin = True) 
+
+If incorrect, return an error message to the UI 
+
+Provide logout (clears session state) 
+
+Validation rules: 
+
+Username and password must not be blank 
+
+Rate-limiting / lockout can be added as an enhancement (not essential) 
+
+ 
+
+MODULE 3: event management  
+
+This module handles CRUD (Create, Read, Update, Delete) operations for events. It is only accessible after successful authentication. All event details are validated before being commited to the database to prevent corrupt or unrealistic event records.  
+
+Responsibilities: 
+
+Create Event: Insert a new event record (title, date, location, description, capacity). 
+
+Edit Event: Update an existing event record while preserving its event_id. 
+
+Delete Event: Remove an event record (optionally also delete related registrations to maintain referential integrity). 
+
+Read Events: Return event lists for public view and admin view. 
+
+ 
+
+ 
+
+ 
+
+Validation rules: 
+
+Title must not be empty 
+
+Date must be valid and not in an impossible format 
+
+Capacity must be an integer ≥ 1 
+
+Location/description length checks (basic constraints to prevent junk input) 
+
+ 
+
+Module 4: Registration Processing 
+
+This module performs all rule-based decision making for registrations. It ensures the registration is valid and allowed before saving anything. Splitting this logic into one module allows you to test registration rules without the UI. 
+
+ 
+
+Responsibilities: 
+
+Validate required fields (name, email) are not empty 
+
+Validate email format (basic pattern check) 
+
+Check event exists 
+
+Check capacity not reached (registrations count < capacity) 
+
+Check duplicate prevention (same email cannot register twice for the same event) 
+
+Return either: 
+
+success + safe-to-save registration data, or 
+
+fail + specific error message for the UI 
+
+ 
+
+ 
+
+ 
+
+ 
+
+ 
+
+ 
+
+Module 5: Registration Finalisation (Data Persistence) 
+
+This module is responsible only for committing a registration to the database once Registration Processing has approved it. Separating this prevents partial / invalid registrations being stored. 
+
+ 
+
+Responsibilities: 
+
+Insert registration record linked to the selected event_id 
+
+Confirm write succeeded (transaction committed) 
+
+Return confirmation details for UI (e.g., “Registered successfully”) 
+
+If database error occurs (e.g., write failure), return a controlled error message 
+
+ 
+
+Module 6: Database System (SQLite) 
+
+This module contains all SQL operations and ensures consistent, safe access to stored data. It uses parameterised queries to prevent injection and keeps all database logic in one place for maintainability. 
+
+ 
+
+Core tables: 
+
+Organisers: organiser_id, username, password_hash 
+
+Events: event_id, title, date, location, description, capacity 
+
+Registrations: registration_id, event_id, name, email, timestamp 
+
+ 
+
+Responsibilities: 
+
+Open/close database connections safely 
+
+Execute parameterised SELECT/INSERT/UPDATE/DELETE queries 
+
+Provide helper queries: 
+
+Count registrations for an event 
+
+Fetch attendee list for an event 
+
+Check if email already registered for event 
+
+Handle integrity constraints (e.g., event_id foreign key in registrations if used) 
+
+ 
+
+Module 7: Admin Reporting and Export (CSV Output) 
+
+This module generates attendee lists for organisers and exports them into CSV format. This supports your success criteria and makes evaluation/testing easy. 
+
+ 
+
+Responsibilities: 
+
+Retrieve attendees for selected event (name, email, timestamp) 
+
+Format data into rows/columns 
+
+Export to CSV file selected by organiser 
+
+Confirm export success / show error (permission/file path issues) 
+
+ 
+
+ 

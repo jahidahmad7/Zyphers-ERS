@@ -187,15 +187,38 @@ function EventDialog({ event }: { event?: Event }) {
               {form.formState.errors.date && <p className="text-sm text-destructive">{form.formState.errors.date.message}</p>}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="capacity">Capacity</Label>
-              <Input id="capacity" type="number" {...form.register("capacity", { valueAsNumber: true })} />
-              {form.formState.errors.capacity && <p className="text-sm text-destructive">{form.formState.errors.capacity.message}</p>}
+              <Label htmlFor="time">Time</Label>
+              <Input id="time" type="time" {...form.register("time")} />
+              {form.formState.errors.time && <p className="text-sm text-destructive">{form.formState.errors.time.message}</p>}
             </div>
           </div>
           <div className="space-y-2">
             <Label htmlFor="location">Location</Label>
             <Input id="location" {...form.register("location")} />
             {form.formState.errors.location && <p className="text-sm text-destructive">{form.formState.errors.location.message}</p>}
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="description">Description</Label>
+            <Input id="description" placeholder="Brief event description" {...form.register("description")} />
+            {form.formState.errors.description && <p className="text-sm text-destructive">{form.formState.errors.description.message}</p>}
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="category">Category</Label>
+              <select {...form.register("category")} className="w-full px-3 py-2 border rounded-md border-input bg-background text-sm">
+                <option value="">Select category</option>
+                <option value="workshop">Workshop</option>
+                <option value="seminar">Seminar</option>
+                <option value="social">Social</option>
+                <option value="other">Other</option>
+              </select>
+              {form.formState.errors.category && <p className="text-sm text-destructive">{form.formState.errors.category.message}</p>}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="capacity">Capacity</Label>
+              <Input id="capacity" type="number" {...form.register("capacity", { valueAsNumber: true })} />
+              {form.formState.errors.capacity && <p className="text-sm text-destructive">{form.formState.errors.capacity.message}</p>}
+            </div>
           </div>
           <DialogFooter>
             <Button type="submit" disabled={isPending}>
